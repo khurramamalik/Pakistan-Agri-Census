@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pakistan Agriculture Atlas</title>
+<meta name="description" content="District, division and province indicators of households, farms, crops, water, machinery and livestock in Pakistan.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232f5233'/%3E%3Cpath d='M16 28V8M16 12l-6-5M16 12l6-5M16 18l-6-5M16 18l6-5M16 24l-6-5M16 24l6-5' stroke='%23e8b84b' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#f5efdf; --card:#fffcf3; --ink:#33291c; --muted:#6d5f4a; --line:#e2d6b8;
+  --field:#2f5233; --field-2:#557a3f; --wheat:#e8b84b; --wheat-soft:#f8ead0;
+  --clay:#a8481f; --soil:#5a4128;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --shadow:0 1px 2px rgba(90,65,40,.08),0 6px 18px rgba(90,65,40,.07);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans)}
+h1,h2,h3{font-family:var(--serif);line-height:1.2;margin:0;color:var(--soil)}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--clay);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.skip{position:absolute;left:-999px;top:0;background:var(--card);padding:8px 14px;z-index:50}
+.skip:focus{left:8px;top:8px}
+
+header{background:linear-gradient(105deg,#24421f 0%,#2f5233 55%,#4d6b2f 100%);color:#fdf6e3;position:relative;overflow:hidden}
+header svg.furrows{position:absolute;right:0;bottom:0;width:min(62%,760px);height:100%;opacity:.55}
+.head{max-width:1560px;margin:0 auto;padding:14px 24px 0;position:relative}
+header h1{color:#fdf6e3;font-size:clamp(24px,3.2vw,36px);letter-spacing:.2px}
+header p{margin:4px 0 12px;max-width:110ch;color:#e9dfbf}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{border:0;background:rgba(255,248,225,.12);color:#fdf6e3;padding:11px 20px;border-radius:10px 10px 0 0;font-weight:600;white-space:nowrap;min-height:44px;transition:background .18s}
+nav button:hover{background:rgba(255,248,225,.24)}
+nav button[aria-selected=true]{background:var(--paper);color:var(--field)}
+
+main{max-width:1560px;margin:0 auto;padding:18px 24px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+[hidden]{display:none!important}
+
+/* ---------- map view ---------- */
+.map-grid{display:grid;grid-template-columns:270px minmax(0,1fr) 340px;gap:16px;align-items:start}
+.side{padding:10px;max-height:calc(100vh - 36px);overflow:auto;position:sticky;top:12px}
+.side h3{font-size:14px;margin:12px 8px 4px;color:var(--field)}
+.side h3:first-child{margin-top:4px}
+.ind{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:8px;transition:background .15s}
+.ind:hover{background:var(--wheat-soft)}
+.ind[aria-pressed=true]{background:var(--field);color:#fdf6e3;font-weight:600}
+.ind-select{display:none;width:100%}
+select,input[type=search]{background:var(--card);border:1px solid #cbbd96;border-radius:9px;padding:9px 12px;min-height:44px}
+.map-card{padding:16px}
+.map-card h2{font-size:23px}
+.about{color:var(--muted);margin:4px 0 0}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.stat{background:var(--wheat-soft);border-radius:10px;padding:8px 14px;min-width:130px}
+.stat b{display:block;font:700 20px/1.3 var(--serif);color:var(--soil)}
+.stat span{font-size:12.5px;color:var(--muted)}
+.map-wrap{position:relative;background:radial-gradient(circle at 40% 35%,#fdf9ec,#efe7cf);border-radius:12px;overflow:hidden}
+#map{display:block;width:100%;height:clamp(420px,calc(100vh - 300px),760px);touch-action:none}
+#map path.d{stroke:#fffaf0;stroke-width:.7;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .25s,opacity .2s}
+#map path.d:hover{stroke:var(--ink);stroke-width:1.8}
+#map path.nd{fill:url(#hatch);stroke:#b9ab88;stroke-width:.6;vector-effect:non-scaling-stroke}
+#map path.prov,#locator path.prov{fill:none;stroke:var(--soil);stroke-width:1.3;vector-effect:non-scaling-stroke;pointer-events:none}
+#map path.sel{fill:none;stroke:var(--clay);stroke-width:3.2;vector-effect:non-scaling-stroke;pointer-events:none}
+#map circle.ring{fill:none;stroke:var(--clay);stroke-width:2.4;vector-effect:non-scaling-stroke;pointer-events:none}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:10px;border:1px solid #cbbd96;background:var(--card);font-size:20px;font-weight:600}
+.legend{position:absolute;left:10px;bottom:10px;background:rgba(255,252,243,.94);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px}
+.legend div{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.legend i{width:18px;height:12px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.14)}
+.hint{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+#tip{position:fixed;pointer-events:none;z-index:40;background:var(--ink);color:#fdf6e3;border-radius:9px;padding:8px 12px;font-size:13px;max-width:260px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#tip b{font-family:var(--serif);font-size:15px}
+
+.ranks{display:flex;flex-direction:column;gap:14px}
+.rank{padding:12px 12px 8px}
+.rank h3{font-size:17px;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.rank h3 svg{flex:none}
+.rank ol{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:4px 6px;border-radius:7px}
+.row:hover,.row[aria-current=true]{background:var(--wheat-soft)}
+.row .n{font-size:12px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.row .nm{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .bar{display:block;height:5px;border-radius:0 4px 4px 0;margin-top:2px}
+.row .v{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px}
+.top .bar{background:var(--field-2)} .bot .bar{background:var(--clay)}
+.picked{padding:12px 14px}
+.picked p{margin:4px 0 10px}
+.btn{border:1px solid var(--field);background:var(--field);color:#fdf6e3;border-radius:9px;padding:9px 16px;font-weight:600;min-height:44px}
+.btn.ghost{background:none;color:var(--field)}
+
+/* ---------- profiles ---------- */
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:14px 16px;margin-bottom:16px}
+.controls label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted);min-width:220px}
+.controls select{font-size:15px;color:var(--ink);font-weight:400}
+.controls .spacer{flex:1}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;margin-bottom:16px}
+.hero .info{padding:18px 20px}
+.hero h2{font-size:clamp(26px,3vw,36px)}
+.crumb{color:var(--muted);margin-bottom:4px}
+.locator{padding:8px}
+#locator{width:100%;height:230px;display:block}
+#locator path.d{fill:#e8dec0;stroke:#fffaf0;stroke-width:.5;vector-effect:non-scaling-stroke}
+#locator path.d.on{fill:var(--clay)}
+#locator path.nd{fill:#eee8d8;stroke:none}
+.section-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:end;margin:26px 0 10px}
+.section-head h2{font-size:22px}
+.section-head p{margin:4px 0 0;color:var(--muted);max-width:80ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid #cbbd96;background:var(--card);border-radius:999px;padding:8px 16px;min-height:40px}
+.chips button[aria-pressed=true]{background:var(--field);border-color:var(--field);color:#fdf6e3;font-weight:600}
+.standing{padding:14px 18px 16px}
+.standing svg{width:100%;height:auto;display:block}
+.standing text{font-family:var(--sans);fill:var(--muted);font-size:12px}
+.standing .pt{cursor:pointer}
+.scroll-x{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.mc{padding:14px 16px}
+.mc h3{font-size:16px}
+.mc .sub{font-size:12.5px;color:var(--muted);margin:2px 0 8px;min-height:19px}
+.bars{display:grid;gap:7px}
+.b{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;font-size:12.5px}
+.b .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b .l em{font-style:normal;color:var(--muted)}
+.b .v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.b .t{grid-column:1/-1;height:9px;background:#f1e9d1;border-radius:0 4px 4px 0;overflow:hidden}
+.b .t i{display:block;height:100%;border-radius:0 4px 4px 0}
+.b.me{font-weight:700}
+.k-me{background:var(--clay)} .k-nat{background:#1f4d2b} .k-prov{background:#6b9a45} .k-up{background:var(--wheat)} .k-dn{background:#b9a57c}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin:0 0 12px}
+.key span{display:flex;align-items:center;gap:6px}
+.key i{width:14px;height:10px;border-radius:2px}
+.table-wrap{overflow:auto;max-height:70vh}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:960px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+thead th{position:sticky;top:0;background:var(--field);color:#fdf6e3;font-weight:600;z-index:1}
+tbody tr:nth-child(even){background:#faf5e6}
+tbody tr.theme th{background:var(--wheat-soft);text-align:left;font-family:var(--serif);font-size:15px;color:var(--soil)}
+td small{display:block;color:var(--muted);font-size:12px}
+footer a{color:var(--field)}
+footer{max-width:1560px;margin:0 auto;padding:0 24px 32px;color:var(--muted);font-size:13px}
+
+@media (max-width:1180px){
+  .map-grid{grid-template-columns:240px minmax(0,1fr)}
+  .ranks{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
+  .ranks>*{flex:1 1 320px}
+}
+@media (max-width:760px){
+  main{padding:12px 12px 32px}
+  .head{padding:16px 12px 0}
+  .map-grid,.hero{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;max-height:none}
+  .side .list{display:none}
+  .ind-select{display:block}
+  .controls label{min-width:100%}
+  .cards{grid-template-columns:minmax(0,1fr)}
+  #map{height:auto;min-height:0;aspect-ratio:1/1}
+  .legend{position:static;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin:0 8px 8px}
+  nav button{padding:10px 10px;flex:1}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media print{header nav,.side,.zoom,.controls{display:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <svg class="furrows" viewBox="0 0 760 180" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <circle cx="610" cy="52" r="30" fill="#e8b84b"/>
+    <path d="M0 180C150 110 300 96 460 118S680 92 760 78V180Z" fill="#6f8c34"/>
+    <path d="M80 180C240 124 420 140 560 126S710 120 760 112V180Z" fill="#a98b35"/>
+    <g stroke="#f2d37c" stroke-width="2" fill="none" opacity=".75">
+      <path d="M230 180C360 150 520 140 760 130"/><path d="M330 180C450 158 600 152 760 146"/><path d="M450 180C550 168 660 164 760 161"/>
+    </g>
+  </svg>
+  <div class="head">
+    <h1>Pakistan Agriculture Atlas</h1>
+    <p>Households, farms, crops, water, machinery and livestock across the districts, divisions and provinces, from the 7th Agricultural Census (2024–25).</p>
+    <nav role="tablist" aria-label="Dashboard sections">
+      <button role="tab" data-tab="map">District map</button>
+      <button role="tab" data-tab="province">Province</button>
+      <button role="tab" data-tab="division">Division</button>
+      <button role="tab" data-tab="district">District</button>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section id="view-map" aria-label="District map">
+    <div class="map-grid">
+      <aside class="side card" aria-label="Indicators">
+        <label class="sr" for="indSelect">Indicator</label>
+        <select id="indSelect" class="ind-select"></select>
+        <div class="list" id="indList"></div>
+      </aside>
+      <div class="map-card card">
+        <h2 id="mapTitle"></h2>
+        <p class="about" id="mapAbout"></p>
+        <div class="stats" id="mapStats"></div>
+        <div class="map-wrap">
+          <svg id="map" role="img" aria-labelledby="mapTitle"></svg>
+          <div class="zoom">
+            <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+            <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
+            <button type="button" data-zoom="reset" aria-label="Reset map view"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button>
+          </div>
+          <div class="legend" id="legend"></div>
+        </div>
+        <p class="hint">Click a district for details. Drag to move; use the buttons, or Ctrl + scroll, to zoom. Colour classes follow the natural breaks in the data.</p>
+      </div>
+      <div class="ranks">
+        <div class="picked card" id="picked" hidden></div>
+        <div class="rank card top"><h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2f5233" stroke-width="2.4" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Top 15 districts</span></h3><ol id="topList"></ol></div>
+        <div class="rank card bot"><h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a8481f" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg><span>Bottom 15 districts</span></h3><ol id="botList"></ol></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-profile" hidden>
+    <div class="controls card">
+      <label id="lProv">Province<select id="selProv"></select></label>
+      <label id="lDiv">Division<select id="selDiv"></select></label>
+      <label id="lDist">District<select id="selDist"></select></label>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" id="csv">Download table (CSV)</button>
+    </div>
+    <div class="hero">
+      <div class="info card">
+        <div class="crumb" id="crumb"></div>
+        <h2 id="pName"></h2>
+        <div class="stats" id="pStats"></div>
+        <p class="about" id="pNote"></p>
+      </div>
+      <div class="locator card"><svg id="locator" role="img" aria-label="Location of the selection"></svg></div>
+    </div>
+
+    <div class="section-head"><div><h2>Where it stands</h2><p id="standAbout"></p></div></div>
+    <div class="standing card scroll-x" id="standing"></div>
+
+    <div class="section-head">
+      <div><h2>Indicator by indicator</h2><p id="cmpAbout"></p></div>
+      <div class="chips" id="chips" role="group" aria-label="Filter by theme"></div>
+    </div>
+    <div class="key">
+      <span><i class="k-me"></i>Selected</span><span><i class="k-up"></i>Next district above</span><span><i class="k-dn"></i>Next district below</span><span><i class="k-prov"></i>Leader in province</span><span><i class="k-nat"></i>Leader in Pakistan</span>
+    </div>
+    <div class="cards" id="cards"></div>
+
+    <div class="section-head"><div><h2>Summary table</h2><p>All indicators for the selection with the same benchmarks. “Best” means the highest value.</p></div></div>
+    <div class="card table-wrap" id="tableWrap" tabindex="0"></div>
+  </section>
+</main>
+<footer>
+  Source: <a href="https://www.pbs.gov.pk/agriculture-census/">Pakistan Bureau of Statistics, 7th Agricultural Census (2024–25)</a>, district tables, and administrative boundary files. Boundaries are for illustration and imply no official position on any territory. Hatched areas have no data in these tables.
+</footer>
+<div id="tip" hidden></div>
+
+<script>
+"use strict";
+const DATA = /*__DATA__*/null;
+const IND = DATA.indicators, UNITS = DATA.units;
+const BYKEY = Object.fromEntries(IND.map(i => [i.key, i]));
+const THEMES = [...new Set(IND.map(i => i.theme))];
+const DISTRICTS = UNITS.filter(u => u.level === 'district');
+const PROVS = UNITS.filter(u => u.level === 'province');
+const DIVS = UNITS.filter(u => u.level === 'division');
+const DBYNAME = Object.fromEntries(DISTRICTS.map(u => [u.name, u]));
+const RAMP = ['#f4ecc6', '#dbdf9b', '#b0c771', '#7ea94f', '#4b8339', '#1f5a2e'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const state = { tab:'map', ind:'farms', picked:null, theme:'All', prov:'Punjab', div:'Lahore', dist:'Lahore' };
+
+/* ---------- formatting ---------- */
+function full(v, ind) {
+  if (v == null) return 'Not reported';
+  const s = v.toLocaleString('en-US', { minimumFractionDigits: ind.dec, maximumFractionDigits: ind.dec });
+  return ind.unit === '%' ? s + '%' : s;
+}
+function short(v, ind) {
+  if (v == null) return 'n/a';
+  if (ind.kind === 'count' && Math.abs(v) >= 1e4) {
+    if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e7 ? 1 : 2) + 'M';
+    return (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'k';
+  }
+  return full(v, ind);
+}
+const unitWord = ind => ind.unit === '%' ? '' : ' ' + ind.unit;
+const firstWord = ind => ind.better === true ? 'Best' : 'Highest';
+
+/* ---------- ranking ---------- */
+const sortedCache = {};
+function ranked(key) {
+  return sortedCache[key] ||= DISTRICTS.filter(u => u.values[key] != null)
+    .sort((a, b) => b.values[key] - a.values[key] || a.name.localeCompare(b.name));
+}
+const rankOf = (list, key, v) => 1 + list.filter(u => u.values[key] > v).length;
+
+/* ---------- geometry ---------- */
+const K = Math.cos(30 * Math.PI / 180), SVGNS = 'http://www.w3.org/2000/svg';
+const pathOf = rings => rings.map(r => 'M' + r.map(([x, y]) => (x * K).toFixed(3) + ' ' + (-y).toFixed(3)).join('L') + 'Z').join('');
+function boundsOf(rings) {
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+  for (const r of rings) for (const [x, y] of r) {
+    const X = x * K, Y = -y;
+    a = Math.min(a, X); b = Math.min(b, Y); c = Math.max(c, X); d = Math.max(d, Y);
+  }
+  return [a, b, c - a, d - b];
+}
+const HOME = (() => {
+  const all = DATA.map.flatMap(f => f.rings), [x, y, w, h] = boundsOf(all);
+  return [x - .2, y - .2, w + .4, h + .4];
+})();
+const FEATURE = Object.fromEntries(DATA.map.map(f => [f.name, { ...f, d: pathOf(f.rings), box: boundsOf([f.rings.reduce((m, r) => r.length > m.length ? r : m)]) }]));
+
+function el(tag, attrs, parent) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  parent && parent.appendChild(n);
+  return n;
+}
+
+/* ---------- map ---------- */
+const svg = $('#map'), tip = $('#tip');
+let view = [...HOME], paths = {}, overlay;
+function setView(v) { view = v; svg.setAttribute('viewBox', v.join(' ')); drawSelection(); }
+function buildMap() {
+  const defs = el('defs', {}, svg);
+  const pat = el('pattern', { id:'hatch', width:.22, height:.22, patternUnits:'userSpaceOnUse', patternTransform:'rotate(45)' }, defs);
+  el('rect', { width:.22, height:.22, fill:'#ece5d0' }, pat);
+  el('rect', { width:.07, height:.22, fill:'#cfc3a0' }, pat);
+  for (const f of Object.values(FEATURE)) {
+    const p = el('path', { d:f.d, class:f.data ? 'd' : 'nd', 'data-name':f.name, 'fill-rule':'evenodd' }, svg);
+    if (f.data) paths[f.name] = p;
+  }
+  for (const o of DATA.outlines) el('path', { d:pathOf(o.rings), class:'prov' }, svg);
+  overlay = el('g', {}, svg);
+  setView([...HOME]);
+}
+function zoom(factor, cx = view[0] + view[2] / 2, cy = view[1] + view[3] / 2) {
+  const w = Math.min(HOME[2], Math.max(HOME[2] / 24, view[2] * factor)), f = w / view[2];
+  setView([cx - (cx - view[0]) * f, cy - (cy - view[1]) * f, w, view[3] * f]);
+}
+function toMap(e) {
+  const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  return [pt.x, pt.y];
+}
+function drawSelection() {
+  if (!overlay) return;
+  overlay.innerHTML = '';
+  const f = state.picked && FEATURE[state.picked];
+  if (!f) return;
+  el('path', { d:f.d, class:'sel' }, overlay);
+  const [x, y, w, h] = f.box, min = view[2] / 45;
+  if (Math.max(w, h) < min) el('circle', { cx:x + w / 2, cy:y + h / 2, r:min / 1.4, class:'ring' }, overlay);
+}
+
+let breaks = [];
+/* Jenks natural breaks: upper limit of every class but the last, for ascending values. */
+function naturalBreaks(v, k) {
+  const n = v.length, sum = [0], sq = [0];
+  for (const x of v) { sum.push(sum.at(-1) + x); sq.push(sq.at(-1) + x * x); }
+  const cost = (i, j) => sq[j] - sq[i] - (sum[j] - sum[i]) ** 2 / (j - i);
+  let best = v.map((_, j) => cost(0, j + 1)); best.unshift(0);
+  const cut = [];
+  for (let c = 1; c < k; c++) {
+    const next = Array(n + 1).fill(Infinity); cut[c] = [];
+    for (let j = c + 1; j <= n; j++)
+      for (let i = c; i < j; i++) {
+        const t = best[i] + cost(i, j);
+        if (t < next[j]) { next[j] = t; cut[c][j] = i; }
+      }
+    best = next;
+  }
+  const out = [];
+  for (let c = k - 1, j = n; c > 0; c--) { j = cut[c][j]; out.unshift(v[j - 1]); }
+  return [...new Set(out)].filter(b => b < v[n - 1]);
+}
+function colourFor(v) {
+  if (v == null) return 'url(#hatch)';
+  let i = 0; while (i < breaks.length && v > breaks[i]) i++;
+  return RAMP[i];
+}
+function renderMap() {
+  const ind = BYKEY[state.ind], key = ind.key, list = ranked(key), n = list.length;
+  const asc = list.map(u => u.values[key]).reverse();
+  breaks = naturalBreaks(asc, RAMP.length);
+  for (const [name, p] of Object.entries(paths)) p.style.fill = colourFor(DBYNAME[name].values[key]);
+
+  $('#mapTitle').textContent = ind.label;
+  $('#mapAbout').textContent = ind.about + (ind.unit === '%' ? '' : ' Unit: ' + ind.unit + '.');
+  const total = ind.kind === 'count' ? PROVS.reduce((s, p) => s + (p.values[key] || 0), 0) : null;
+  const median = (asc[Math.floor((n - 1) / 2)] + asc[Math.floor(n / 2)]) / 2;
+  const zeros = asc.filter(v => v === 0).length;
+  const stats = [
+    total != null ? [short(total, ind), 'Pakistan total'] : null,
+    [short(median, ind), 'Median district'],
+    [esc(list[0].name), firstWord(ind) + ': ' + short(list[0].values[key], ind)],
+    [n, 'districts with data' + (zeros ? `, ${zeros} at zero` : '')],
+  ].filter(Boolean);
+  $('#mapStats').innerHTML = stats.map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+
+  const edges = [asc[0], ...breaks, asc[n - 1]];
+  $('#legend').innerHTML = edges.slice(1).map((hi, i) =>
+    `<div><i style="background:${RAMP[i]}"></i>${short(edges[i], ind)} to ${short(hi, ind)}</div>`).reverse().join('')
+    + '<div><i style="background:repeating-linear-gradient(45deg,#ece5d0 0 3px,#cfc3a0 3px 5px)"></i>No data</div>';
+
+  const max = list[0].values[key] || 1;
+  const row = u => `<li><button type="button" class="row" data-name="${esc(u.name)}" aria-current="${u.name === state.picked}">
+    <span class="n">${rankOf(list, key, u.values[key])}</span>
+    <span><span class="nm">${esc(u.name)}</span><span class="bar" style="width:${Math.max(u.values[key] / max * 100, .5)}%"></span></span>
+    <span class="v">${short(u.values[key], ind)}</span></button></li>`;
+  $('#topList').innerHTML = list.slice(0, 15).map(row).join('');
+  $('#botList').innerHTML = list.slice(-15).reverse().map(row).join('');
+
+  document.querySelectorAll('.ind').forEach(b => b.setAttribute('aria-pressed', b.dataset.key === key));
+  $('#indSelect').value = key;
+  const on = $('.ind[aria-pressed=true]'), side = $('.side');
+  if (on.offsetParent && (on.offsetTop < side.scrollTop || on.offsetTop > side.scrollTop + side.clientHeight - 40)) side.scrollTop = on.offsetTop - side.clientHeight / 2;
+  renderPicked();
+  drawSelection();
+}
+function renderPicked() {
+  const box = $('#picked'), u = DBYNAME[state.picked];
+  box.hidden = !u;
+  if (!u) return;
+  const ind = BYKEY[state.ind], v = u.values[ind.key], list = ranked(ind.key);
+  box.innerHTML = `<h3>${esc(u.name)}</h3><p>${esc(u.division)} division, ${esc(u.province)}<br>
+    <b>${full(v, ind)}</b>${v == null ? '' : unitWord(ind) + ` &middot; rank ${rankOf(list, ind.key, v)} of ${list.length}`}
+    ${u.note ? `<br><small>${esc(u.note)}</small>` : ''}</p>
+    <button type="button" class="btn" id="openProfile">Open district profile</button>`;
+  $('#openProfile').onclick = () => { Object.assign(state, { prov:u.province, div:u.division, dist:u.name }); go('district'); scrollTo(0, 0); };
+}
+function pick(name) {
+  state.picked = state.picked === name ? null : name;
+  document.querySelectorAll('.row').forEach(r => r.setAttribute('aria-current', r.dataset.name === state.picked));
+  renderPicked(); drawSelection();
+}
+
+function showTip(e, name) {
+  const u = DBYNAME[name], ind = BYKEY[state.ind];
+  if (!u) { tip.innerHTML = `<b>${esc(name)}</b><br>No data in these tables`; }
+  else {
+    const v = u.values[ind.key], list = ranked(ind.key);
+    tip.innerHTML = `<b>${esc(u.name)}</b><br>${esc(u.province)}<br>${esc(ind.label)}: <strong>${full(v, ind)}</strong>` +
+      (v == null ? '' : `<br>Rank ${rankOf(list, ind.key, v)} of ${list.length}`);
+  }
+  placeTip(e);
+}
+function placeTip(e) {
+  tip.hidden = false;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - w - 8) + 'px';
+  tip.style.top = (e.clientY + 14 + h > innerHeight ? e.clientY - h - 10 : e.clientY + 14) + 'px';
+}
+
+function wireMap() {
+  let drag = null, moved = false;
+  svg.addEventListener('pointerdown', e => { drag = { x:e.clientX, y:e.clientY, v:[...view] }; moved = false; });
+  svg.addEventListener('pointermove', e => {
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!moved && Math.hypot(dx, dy) > 5) { moved = true; svg.setPointerCapture(e.pointerId); }
+      if (moved) {
+        const s = 1 / svg.getScreenCTM().a;
+        setView([drag.v[0] - dx * s, drag.v[1] - dy * s, drag.v[2], drag.v[3]]);
+        tip.hidden = true; return;
+      }
+    }
+    const name = e.target.getAttribute('data-name');
+    name ? showTip(e, name) : (tip.hidden = true);
+  });
+  addEventListener('pointerup', () => drag = null);
+  svg.addEventListener('pointerleave', () => tip.hidden = true);
+  svg.addEventListener('click', e => {
+    const name = e.target.getAttribute('data-name');
+    if (!moved && DBYNAME[name]) pick(name);
+  });
+  svg.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault(); zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2, ...toMap(e));
+  }, { passive:false });
+  document.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () =>
+    b.dataset.zoom === 'reset' ? setView([...HOME]) : zoom(b.dataset.zoom === 'in' ? 1 / 1.5 : 1.5));
+  for (const id of ['#topList', '#botList']) {
+    const list = $(id);
+    list.addEventListener('click', e => { const r = e.target.closest('.row'); r && pick(r.dataset.name); });
+  }
+}
+
+/* ---------- profiles ---------- */
+const level = () => state.tab;
+function current() {
+  if (level() === 'province') return PROVS.find(u => u.name === state.prov);
+  if (level() === 'division') return DIVS.find(u => u.province === state.prov && u.name === state.div);
+  return DISTRICTS.find(u => u.province === state.prov && u.division === state.div && u.name === state.dist);
+}
+function members(u) {
+  if (u.level === 'district') return [u];
+  return DISTRICTS.filter(d => d.province === u.province && (u.level === 'province' || d.division === u.name));
+}
+/* One record per indicator: the value compared with districts, and its neighbours. */
+function benchmarks(u) {
+  const inside = members(u);
+  return IND.map(ind => {
+    const key = ind.key, value = u.values[key], all = ranked(key);
+    const averaged = u.level !== 'district' && ind.kind === 'count';
+    const reporting = inside.filter(d => d.values[key] != null).length;
+    const cmp = value == null ? null : averaged ? value / (reporting || 1) : value;
+    let above = null, below = null;
+    if (cmp != null) {
+      if (u.level === 'district') {
+        const i = all.indexOf(u);
+        above = all[i - 1] || null; below = all[i + 1] || null;
+      } else {
+        above = [...all].reverse().find(d => d.values[key] > cmp) || null;
+        below = all.find(d => d.values[key] < cmp) || null;
+      }
+    }
+    const inProv = all.filter(d => d.province === u.province);
+    const peers = (u.level === 'province' ? PROVS : u.level === 'division' ? DIVS : DISTRICTS)
+      .filter(p => p.values[key] != null);
+    return {
+      ind, value, cmp, averaged, above, below,
+      provBest: inProv[0] || null, natBest: all[0] || null,
+      rank: cmp == null ? null : rankOf(all, key, cmp), of: all.length,
+      peerRank: value == null ? null : rankOf(peers, key, value), peers: peers.length,
+      provRank: value == null || u.level !== 'district' ? null : rankOf(inProv, key, value), provOf: inProv.length,
+    };
+  });
+}
+
+function fillSelect(sel, items, value) {
+  sel.innerHTML = items.map(n => `<option${n === value ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  return items.includes(value) ? value : items[0];
+}
+function syncSelectors() {
+  state.prov = fillSelect($('#selProv'), PROVS.map(u => u.name), state.prov);
+  $('#selProv').value = state.prov;
+  state.div = fillSelect($('#selDiv'), DIVS.filter(d => d.province === state.prov).map(d => d.name), state.div);
+  $('#selDiv').value = state.div;
+  state.dist = fillSelect($('#selDist'), DISTRICTS.filter(d => d.province === state.prov && d.division === state.div).map(d => d.name).sort(), state.dist);
+  $('#selDist').value = state.dist;
+  $('#lDiv').hidden = level() === 'province';
+  $('#lDist').hidden = level() !== 'district';
+}
+
+function renderLocator(u) {
+  const box = $('#locator');
+  box.innerHTML = '';
+  box.setAttribute('viewBox', HOME.join(' '));
+  const on = new Set(members(u).map(d => d.name));
+  for (const f of Object.values(FEATURE))
+    el('path', { d:f.d, class:f.data ? 'd' + (on.has(f.name) ? ' on' : '') : 'nd' }, box);
+  for (const o of DATA.outlines) el('path', { d:pathOf(o.rings), class:'prov' }, box);
+}
+
+function renderStanding(u, rows) {
+  const shown = rows.filter(r => state.theme === 'All' || r.ind.theme === state.theme);
+  const W = 1000, left = 290, right = 80, rowH = 26, top = 26;
+  const H = top + shown.length * rowH + 8;
+  const x = p => left + p / 100 * (W - left - right);
+  const pct = r => r.rank == null ? null : r.of < 2 ? 100 : Math.max(0, (r.of - r.rank) / (r.of - 1) * 100);
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="min-width:720px" role="img" aria-label="Position of ${esc(u.name)} among districts for each indicator">`;
+  for (const [p, t] of [[0, 'Lowest'], [25, ''], [50, 'Middle district'], [75, ''], [100, 'Highest']]) {
+    s += `<line x1="${x(p)}" x2="${x(p)}" y1="${top - 6}" y2="${H}" stroke="#e2d6b8" ${p === 50 ? 'stroke-width="2"' : ''}/>`;
+    if (t) s += `<text x="${x(p)}" y="14" text-anchor="middle">${t}</text>`;
+  }
+  shown.forEach((r, i) => {
+    const y = top + i * rowH + rowH / 2, p = pct(r);
+    s += `<text x="${left - 16}" y="${y + 4}" text-anchor="end" style="fill:#33291c">${esc(r.ind.label)}</text>`;
+    s += `<line x1="${x(0)}" x2="${x(100)}" y1="${y}" y2="${y}" stroke="#efe6cc"/>`;
+    if (p == null) { s += `<text x="${x(0) + 8}" y="${y + 4}">Not reported</text>`; return; }
+    const colour = p >= 50 ? '#2f5233' : '#a8481f';
+    s += `<line x1="${x(50)}" x2="${x(p)}" y1="${y}" y2="${y}" stroke="${colour}" stroke-width="3" opacity=".45"/>`;
+    s += `<circle class="pt" data-key="${r.ind.key}" cx="${x(p)}" cy="${y}" r="7" fill="${colour}" stroke="#fffcf3" stroke-width="2"><title>${esc(r.ind.label)}: ${full(r.cmp, r.ind)}, position ${r.rank} against ${r.of} districts</title></circle>`;
+    s += `<text x="${W - right + 16}" y="${y + 4}">#${Math.min(r.rank, r.of)}</text>`;
+  });
+  $('#standing').innerHTML = s + '</svg>';
+}
+
+function barRows(r) {
+  const k = r.ind.key, ind = r.ind, rows = [];
+  const add = (cls, tag, d, v) => rows.push({ cls, tag, d, v });
+  add('me', r.averaged ? 'Selected, average per district' : 'Selected', null, r.cmp);
+  if (r.above) add('up', 'Next above', r.above, r.above.values[k]);
+  if (r.below) add('dn', 'Next below', r.below, r.below.values[k]);
+  if (r.provBest) add('prov', firstWord(ind) + ' in province', r.provBest, r.provBest.values[k]);
+  if (r.natBest) add('nat', firstWord(ind) + ' in Pakistan', r.natBest, r.natBest.values[k]);
+  return rows;
+}
+function renderCards(u, rows) {
+  $('#cards').innerHTML = rows.filter(r => state.theme === 'All' || r.ind.theme === state.theme).map(r => {
+    const bars = barRows(r), max = Math.max(...bars.map(b => b.v || 0)) || 1;
+    const sub = r.value == null ? 'Not reported for this area'
+      : u.level === 'district' ? `Rank ${r.rank} of ${r.of} in Pakistan, ${r.provRank} of ${r.provOf} in ${esc(u.province)}`
+      : `${r.averaged ? 'Total ' + short(r.value, r.ind) + '. ' : ''}Rank ${r.peerRank} of ${r.peers} ${u.level}s`;
+    return `<article class="mc card" id="card-${r.ind.key}"><h3>${esc(r.ind.label)}</h3><div class="sub">${sub}</div><div class="bars">` +
+      bars.map(b => `<div class="b ${b.cls === 'me' ? 'me' : ''}" title="${esc(b.tag)}${b.d ? ': ' + esc(b.d.name) + ', ' + esc(b.d.province) : ''}: ${full(b.v, r.ind)}">
+        <span class="l">${b.d ? esc(b.d.name) : esc(u.name)} <em>&middot; ${esc(b.tag)}</em></span><span class="v">${short(b.v, r.ind)}</span>
+        <span class="t"><i class="k-${b.cls}" style="width:${b.v == null ? 0 : Math.max(b.v / max * 100, .6)}%"></i></span></div>`).join('') +
+      '</div></article>';
+  }).join('');
+}
+
+function tableModel(u, rows) {
+  const head = ['Indicator', u.name, ...(u.level === 'district' ? [] : ['Average per district']),
+    u.level === 'district' ? 'Rank in Pakistan' : `Rank among ${u.level}s`,
+    'Next district above', 'Next district below', 'Best in ' + u.province, 'Best in Pakistan'];
+  const body = rows.map(r => {
+    const who = d => d ? { v:d.values[r.ind.key], name:d.name } : { v:null, name:null };
+    return {
+      ind:r.ind,
+      cells:[{ v:r.value }, ...(u.level === 'district' ? [] : [{ v:r.averaged ? r.cmp : null, dash:!r.averaged }]),
+        { text:r.value == null ? '-' : u.level === 'district' ? `${r.rank} of ${r.of}` : `${r.peerRank} of ${r.peers}` },
+        who(r.above), who(r.below), who(r.provBest), who(r.natBest)],
+    };
+  });
+  return { head, body };
+}
+function renderTable(u, rows) {
+  const { head, body } = tableModel(u, rows);
+  let theme = '', html = `<table><caption class="sr">All indicators for ${esc(u.name)}</caption><thead><tr>${head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>`;
+  for (const row of body) {
+    if (row.ind.theme !== theme) { theme = row.ind.theme; html += `<tr class="theme"><th colspan="${head.length}" scope="colgroup">${theme}</th></tr>`; }
+    html += `<tr><td>${esc(row.ind.label)}${row.ind.unit === '%' ? '' : `<small>${row.ind.unit}</small>`}</td>` +
+      row.cells.map(c => c.text != null ? `<td>${c.text}</td>`
+        : c.dash ? '<td>-</td>'
+        : 'name' in c ? (c.name ? `<td>${full(c.v, row.ind)}<small>${esc(c.name)}</small></td>` : '<td>-</td>')
+        : `<td><b>${full(c.v, row.ind)}</b></td>`).join('') + '</tr>';
+  }
+  $('#tableWrap').innerHTML = html + '</tbody></table>';
+}
+
+function downloadCsv() {
+  const u = current(), { head, body } = tableModel(u, benchmarks(u));
+  const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
+  const header = ['Theme', head[0], 'Unit', ...head.slice(1).flatMap((h, i) => 'name' in body[0].cells[i] ? [h, h + ' (district)'] : [h])];
+  const lines = body.map(r => {
+    const num = v => v == null ? '' : +v.toFixed(r.ind.dec);
+    return [r.ind.theme, r.ind.label, r.ind.unit,
+      ...r.cells.flatMap((c, i) => 'name' in body[0].cells[i] ? [num(c.v), c.name] : [c.text ?? num(c.v)])];
+  });
+  const blob = new Blob(['﻿' + [header, ...lines].map(l => l.map(q).join(',')).join('\r\n')], { type:'text/csv' });
+  const a = Object.assign(document.createElement('a'), { href:URL.createObjectURL(blob), download:`${u.name} ${u.level} indicators.csv` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function renderProfile() {
+  syncSelectors();
+  const u = current(), rows = benchmarks(u);
+  const names = members(u);
+  $('#pName').textContent = u.name + (u.level === 'district' ? ' district' : u.level === 'division' ? ' division' : '');
+  $('#crumb').textContent = u.level === 'province' ? 'Pakistan' : u.level === 'division' ? `Pakistan / ${u.province}` : `Pakistan / ${u.province} / ${u.division} division`;
+  $('#pStats').innerHTML = ['farms', 'cultivated', 'cropped', 'livestock'].map(k =>
+    `<div class="stat"><b>${short(u.values[k], BYKEY[k])}</b><span>${BYKEY[k].label}${k === 'cultivated' || k === 'cropped' ? ' (acres)' : ''}</span></div>`).join('')
+    + (u.level === 'district' ? '' : `<div class="stat"><b>${names.length}</b><span>District${names.length > 1 ? 's' : ''}</span></div>`);
+  $('#pNote').textContent = u.level === 'district' ? (u.note || '') : 'Districts: ' + names.map(d => d.name).sort().join(', ') + '.' +
+    (u.name === 'Punjab' || u.name === 'Bahawalpur' ? ' Totals also include the Cholistan area, which is not a district.' : '');
+  $('#standAbout').textContent = 'Each dot places the selection among all districts: right of the middle line is above the median district, left is below. Higher is not always better (for example, tenancy or a single crop’s share).'
+    + (u.level === 'district' ? '' : ' Totals are compared as an average per district.');
+  $('#cmpAbout').textContent = u.level === 'district'
+    ? 'The selected district beside its nearest neighbours in the national ranking and the leaders.'
+    : `The ${u.level} figure beside the districts just above and below it, and the leading districts. Counts and areas are shown as an average per district so the bars compare like with like.`;
+  $('#chips').innerHTML = ['All', ...THEMES].map(t => `<button type="button" aria-pressed="${t === state.theme}">${t}</button>`).join('');
+  renderLocator(u); renderStanding(u, rows); renderCards(u, rows); renderTable(u, rows);
+}
+
+/* ---------- navigation ---------- */
+function writeHash() {
+  const p = new URLSearchParams({ tab:state.tab });
+  if (state.tab === 'map') p.set('ind', state.ind);
+  else { p.set('province', state.prov); if (state.tab !== 'province') p.set('division', state.div); if (state.tab === 'district') p.set('district', state.dist); }
+  history.replaceState(null, '', '#' + p);
+}
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (['map', 'province', 'division', 'district'].includes(p.get('tab'))) state.tab = p.get('tab');
+  if (BYKEY[p.get('ind')]) state.ind = p.get('ind');
+  state.prov = p.get('province') || state.prov;
+  state.div = p.get('division') || state.div;
+  state.dist = p.get('district') || state.dist;
+}
+function go(tab) {
+  state.tab = tab; tip.hidden = true;
+  document.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  $('#view-map').hidden = tab !== 'map';
+  $('#view-profile').hidden = tab === 'map';
+  tab === 'map' ? renderMap() : renderProfile();
+  writeHash();
+}
+
+function init() {
+  $('#indList').innerHTML = THEMES.map(t => `<h3>${t}</h3>` + IND.filter(i => i.theme === t)
+    .map(i => `<button type="button" class="ind" data-key="${i.key}">${i.label}</button>`).join('')).join('');
+  $('#indSelect').innerHTML = THEMES.map(t => `<optgroup label="${t}">` + IND.filter(i => i.theme === t)
+    .map(i => `<option value="${i.key}">${i.label}</option>`).join('') + '</optgroup>').join('');
+  const choose = key => { state.ind = key; renderMap(); writeHash(); };
+  $('#indList').addEventListener('click', e => { const b = e.target.closest('.ind'); b && choose(b.dataset.key); });
+  $('#indSelect').onchange = e => choose(e.target.value);
+  document.querySelectorAll('[role=tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
+  for (const [id, key] of [['#selProv', 'prov'], ['#selDiv', 'div'], ['#selDist', 'dist']])
+    $(id).onchange = e => { state[key] = e.target.value; renderProfile(); writeHash(); };
+  $('#chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state.theme = b.textContent; renderProfile(); } });
+  $('#standing').addEventListener('click', e => {
+    const c = e.target.closest('.pt'); c && $('#card-' + c.dataset.key).scrollIntoView({ block:'center' });
+  });
+  $('#csv').onclick = downloadCsv;
+  addEventListener('hashchange', () => { readHash(); go(state.tab); });
+  buildMap(); wireMap(); readHash(); go(state.tab);
+}
+init();
+</script>
+</body>
+</html>
